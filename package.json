@@ -81,5 +81,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Softeria/ms-365-mcp-server.git"
+  },
+  "overrides": {
+    "tar@^7.0.0": "^7.5.24",
+    "@vitest/mocker@^4.0.0": "^4.1.12"
   }
 }
