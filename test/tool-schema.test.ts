@@ -1,11 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { GraphClient } from '../src/graph-client.js';
 import { buildToolsRegistry, registerGraphTools } from '../src/graph-tools.js';
 import { queryParameterSchema } from '../src/lib/query-parameter-schema.js';
-import { describeToolSchema } from '../src/lib/tool-schema.js';
+import { describeToolSchema, toJsonSchema } from '../src/lib/tool-schema.js';
 
 const registry = buildToolsRegistry(false, true);
 
@@ -135,10 +134,7 @@ describe('describeToolSchema parity with registerGraphTools (discovery-mode drif
           continue;
         }
         const inner = actual instanceof z.ZodOptional ? actual.unwrap() : actual;
-        const json = zodToJsonSchema(inner, {
-          target: 'jsonSchema7',
-          $refStrategy: 'none',
-        }) as Record<string, unknown>;
+        const json = toJsonSchema(inner as z.ZodTypeAny);
         delete json.$schema;
         expect(described?.schema, `${name}.${parameter.name}`).toEqual(json);
         expect(described?.required).toBe(!actual.isOptional());
