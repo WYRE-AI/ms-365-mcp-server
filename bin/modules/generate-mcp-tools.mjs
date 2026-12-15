@@ -38,6 +38,8 @@ export function generateMcpTools(openapiTrimmedFile, clientFilePath) {
     clientCode = clientCode.replace(/'@zodios\/core';/, "'./hack.js';");
 
     clientCode = clientCode.replace(/\.strict\(\)/g, '.passthrough()');
+    // zod 4: z.record() requires an explicit key schema (openapi-zod-client emits the zod 3 one-arg form)
+    clientCode = clientCode.replace(/z\.record\((?!z\.string\(\),)/g, 'z.record(z.string(), ');
 
     console.log('Stripping unused errors arrays from endpoint definitions...');
     // I didn't make up this crazy regex myself; you know who did. It seems works though.

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import { queryParameterSchema } from './query-parameter-schema.js';
 import type { api } from '../generated/client.js';
 import { isDestructiveOperation, type DestructiveCheckConfig } from './destructive-ops.js';
@@ -44,10 +43,12 @@ export interface ToolSchemaContext {
 }
 
 function unwrapOptional(schema: z.ZodTypeAny): { inner: z.ZodTypeAny; optional: boolean } {
-  const def = (schema as { _def?: { typeName?: string; innerType?: z.ZodTypeAny } })._def;
-  const typeName = def?.typeName;
-  if (typeName === 'ZodOptional' || typeName === 'ZodDefault' || typeName === 'ZodNullable') {
-    return { inner: def!.innerType!, optional: true };
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodNullable
+  ) {
+    return { inner: schema.unwrap() as z.ZodTypeAny, optional: true };
   }
   return { inner: schema, optional: false };
 }
@@ -95,7 +96,7 @@ export function describeToolSchema(
     if (!effectiveSchema) return [];
     const { inner, optional } = unwrapOptional(effectiveSchema);
     const isPath = p.type === 'Path';
-    const jsonSchema = zodToJsonSchema(inner, { target: 'jsonSchema7', $refStrategy: 'none' });
+    const jsonSchema = toJsonSchema(inner);
     const { $schema: _s, ...schema } = jsonSchema as Record<string, unknown>;
     return [
       {
@@ -247,7 +248,7 @@ export function describeUtilityToolSchema<C>(
   const schemaMap = utility.buildSchema(ctx);
   const params = Object.entries(schemaMap).map(([name, zodSchema]) => {
     const { inner, optional } = unwrapOptional(zodSchema);
-    const jsonSchema = zodToJsonSchema(inner, { target: 'jsonSchema7', $refStrategy: 'none' });
+    const jsonSchema = toJsonSchema(inner);
     const { $schema: _s, ...schema } = jsonSchema as Record<string, unknown>;
     return {
       name,
@@ -264,4 +265,16 @@ export function describeUtilityToolSchema<C>(
     description: utility.description,
     parameters: params,
   };
+}
+
+// zod 4's built-in converter replaces zod-to-json-schema (which only understands zod 3).
+// draft-7 matches the old jsonSchema7 target; input mode describes what callers may send;
+// unrepresentable types (e.g. z.any transforms) degrade to {} instead of throwing.
+export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
+  return z.toJSONSchema(schema, {
+    target: 'draft-7',
+    io: 'input',
+    unrepresentable: 'any',
+    reused: 'inline',
+  }) as Record<string, unknown>;
 }

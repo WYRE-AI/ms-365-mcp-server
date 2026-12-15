@@ -1865,10 +1865,10 @@ export const UTILITY_TOOLS: readonly UtilityTool[] = [
           ),
         fileName: z
           .string()
+          .optional()
           .describe(
             'Name of the file, used as the last segment of the returned resource URI when the server runs with blob output. Optional.'
-          )
-          .optional(),
+          ),
       };
       if (ctx.multiAccount) {
         schema['account'] = z
@@ -2469,13 +2469,14 @@ function lenientBodySchema(schema: z.ZodTypeAny): z.ZodTypeAny {
     return schema.passthrough();
   }
   if (schema instanceof z.ZodOptional) {
-    return lenientBodySchema(schema.unwrap()).optional();
+    return lenientBodySchema(schema.unwrap() as z.ZodTypeAny).optional();
   }
   if (schema instanceof z.ZodNullable) {
-    return lenientBodySchema(schema.unwrap()).nullable();
+    return lenientBodySchema(schema.unwrap() as z.ZodTypeAny).nullable();
   }
   if (schema instanceof z.ZodLazy) {
-    return z.lazy(() => lenientBodySchema(schema.schema));
+    const lazy = schema;
+    return z.lazy(() => lenientBodySchema(lazy.unwrap() as z.ZodTypeAny));
   }
   return schema;
 }
@@ -3628,33 +3629,33 @@ export function registerGraphTools(
     if (endpointConfig?.acceptType && paramSchema['Accept'] === undefined) {
       paramSchema['Accept'] = z
         .string()
-        .describe(getAcceptParamDescription(endpointConfig.acceptType))
-        .optional();
+        .optional()
+        .describe(getAcceptParamDescription(endpointConfig.acceptType));
     }
 
     if (endpointConfig?.blobOutput && paramSchema['fileName'] === undefined) {
       paramSchema['fileName'] = z
         .string()
+        .optional()
         .describe(
           'Name of the file, used as the last segment of the returned resource URI when the server runs with blob output. Optional.'
-        )
-        .optional();
+        );
     }
 
     if (isFetchAllPagesApplicable(tool)) {
       const maxPages = getMaxPages();
       paramSchema['fetchAllPages'] = z
         .boolean()
-        .describe(getFetchAllPagesParamDescription(maxPages, endpointConfig))
-        .optional();
+        .optional()
+        .describe(getFetchAllPagesParamDescription(maxPages, endpointConfig));
     }
 
     if (endpointConfig?.nameFilter) {
-      paramSchema['name'] = z.string().describe(MEMBER_NAME_PARAM_DESCRIPTION).optional();
+      paramSchema['name'] = z.string().optional().describe(MEMBER_NAME_PARAM_DESCRIPTION);
     }
 
     if (isSkiptokenApplicable(tool, Object.keys(paramSchema), endpointConfig)) {
-      paramSchema['skiptoken'] = z.string().describe(SKIPTOKEN_PARAM_DESCRIPTION).optional();
+      paramSchema['skiptoken'] = z.string().optional().describe(SKIPTOKEN_PARAM_DESCRIPTION);
     }
 
     // Add account parameter for multi-account mode.
@@ -3664,21 +3665,21 @@ export function registerGraphTools(
     if (multiAccount) {
       paramSchema['account'] = z
         .string()
-        .describe(getAccountParamDescription(accountNames))
-        .optional();
+        .optional()
+        .describe(getAccountParamDescription(accountNames));
     }
 
     // Add includeHeaders parameter for all tools to capture ETags and other headers
     paramSchema['includeHeaders'] = z
       .boolean()
-      .describe('Include response headers (including ETag) in the response metadata')
-      .optional();
+      .optional()
+      .describe('Include response headers (including ETag) in the response metadata');
 
     // Add excludeResponse parameter to only return success/failure indication
     paramSchema['excludeResponse'] = z
       .boolean()
-      .describe('Exclude the full response body and only return success or failure indication')
-      .optional();
+      .optional()
+      .describe('Exclude the full response body and only return success or failure indication');
 
     // Destructive tools (POST except readOnly, PATCH, PUT, DELETE) require an
     // explicit `confirm: true` server-side gate. See isDestructiveOperation +
@@ -3686,20 +3687,20 @@ export function registerGraphTools(
     // the LLM/agent sees it upfront.
     const destructive = isDestructiveOperation(tool.method, endpointConfig);
     if (destructive) {
-      paramSchema['confirm'] = z.boolean().describe(CONFIRM_PARAM_DESCRIPTION).optional();
+      paramSchema['confirm'] = z.boolean().optional().describe(CONFIRM_PARAM_DESCRIPTION);
     }
 
     // Add timezone parameter for calendar endpoints that support it
     if (endpointConfig?.supportsTimezone) {
-      paramSchema['timezone'] = z.string().describe(TIMEZONE_PARAM_DESCRIPTION).optional();
+      paramSchema['timezone'] = z.string().optional().describe(TIMEZONE_PARAM_DESCRIPTION);
     }
 
     // Add expandExtendedProperties parameter for calendar endpoints that support it
     if (endpointConfig?.supportsExpandExtendedProperties) {
       paramSchema['expandExtendedProperties'] = z
         .boolean()
-        .describe(EXPAND_EXTENDED_PROPERTIES_PARAM_DESCRIPTION)
-        .optional();
+        .optional()
+        .describe(EXPAND_EXTENDED_PROPERTIES_PARAM_DESCRIPTION);
     }
 
     // Build the tool description, optionally appending LLM tips
@@ -4040,12 +4041,12 @@ export function registerDiscoveryTools(
     {
       query: z
         .string()
+        .optional()
         .describe(
           'Natural-language query. Tokenized and BM25-ranked. E.g. "send email", "download photo", "list unread messages".'
-        )
-        .optional(),
-      category: z.string().describe(`Optional pre-filter by category: ${categoryNames}`).optional(),
-      limit: z.number().describe('Maximum results (default: 10, max: 50)').optional(),
+        ),
+      category: z.string().optional().describe(`Optional pre-filter by category: ${categoryNames}`),
+      limit: z.number().optional().describe('Maximum results (default: 10, max: 50)'),
     },
     {
       title: 'search-tools',
@@ -4136,11 +4137,11 @@ export function registerDiscoveryTools(
     {
       tool_name: z.string().describe('Name of the tool to execute (e.g., "list-mail-messages")'),
       parameters: z
-        .record(z.any())
+        .record(z.string(), z.any())
+        .optional()
         .describe(
           'Parameters shaped per get-tool-schema. Path/query/header params go at the top level; request bodies go under "body".'
-        )
-        .optional(),
+        ),
     },
     {
       title: 'execute-tool',
